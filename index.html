@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>スイングゴルフ18</title>
-<meta name="claude:search" content="スマホを振って打つ18ホールのゴルフゲーム。向きとクラブを選び、ボタンを押しながらスイングする。上にフリックして打つ操作もできる。">
+<meta name="claude:search" content="スマホを振って打つ18ホールのゴルフゲーム。向きとクラブを選び、ボタンを押しながらスイングする。下に引いて上へスワイプして打つ操作もできる。">
 <style>
 :root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f7f0;--ink:#14331f;--btn:#fff;--go:#e8552d}
 @media(prefers-color-scheme:dark){:root{--bg:#0f2117;--ink:#e6f2e4;--btn:#1d3a29}}
@@ -22,7 +22,7 @@ button,select{font:700 16px -apple-system,sans-serif;color:var(--ink);background
 <button id="hm">ホーム</button><div id="card" hidden></div><div id="ov"><h1>スイングゴルフ18</h1>
 <p>ボタンを親指で押さえてスマホを握り、構えて一瞬止まってから振ります。打ち終わるまで指は離しません。</p>
 <p><b>周りに人や物がないことを確かめ、ストラップを手首にかけてください。</b></p>
-<button id="s1">振って遊ぶ</button><button id="s2">フリックで遊ぶ（振らない）</button><button id="back" hidden>続きから</button>
+<button id="s1">振って遊ぶ</button><button id="s2">スワイプで遊ぶ（振らない）</button><button id="back" hidden>続きから</button>
 <p><b>通信対戦（2人）</b></p><button id="mk">部屋を作る</button><div style="display:flex;gap:6px"><input id="code" inputmode="numeric" maxlength="4" placeholder="4桁の番号"><button id="jn">参加する</button></div><p id="net"></p><button id="quit" hidden>通信をやめる</button></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
@@ -69,7 +69,7 @@ const autoAim=p=>{const to=p[1]<H.m[1]-60&&D(p,H.c)>230?H.m:H.c;return Math.atan
 function setup(t){$('club').value=autoClub(ball);aim=autoAim(ball);busy=false;controls();info();say(t);draw()}
 const mine=()=>!M||M.turn==M.me;
 function controls(){const off=!!M&&(!mine()||moving);for(const i of['l','r','club','go'])$(i).disabled=off;
-$('go').textContent=M&&!mine()?'相手の番（観戦中）':flick?'下に引いて上へはじく':'押しながらスイング'}
+$('go').textContent=M&&!mine()?'相手の番（観戦中）':flick?'下に引いて上へスワイプ':'押しながらスイング'}
 function info(){const a=['↑','↗','→','↘','↓','↙','←','↖'][Math.round(((wind.a-aim+12.57)%6.283)/.785)%8];
 $('top').textContent=`${h+1}番 Par${PAR[h]}｜${n+1}打目｜残り${Math.round(D(ball,H.c))}y｜${surf(ball)}｜風${a}${wind.v}m`;score()}
 const sum=a=>a.reduce((t,v)=>t+(v||0),0);
@@ -219,7 +219,7 @@ function pose(){const m=JSON.stringify([h,n,aim,+$('club').value,Math.round(tb)]
 if(wait>0){poseTimer=setTimeout(()=>{if(M&&!moving&&mine()&&!fly&&!glide)pose()},wait);return}
 poseAt=performance.now();poseLast=m;send({t:'pose',h,n,aim,i:+$('club').value,tb})}
 function send(o){if(con?.open)con.send(o)}
-function receive(d){if(d.t=='ready'){peerReady=true;if(!meReady)$('net').textContent='相手は準備できています。「振って遊ぶ」か「フリックで遊ぶ」を押してください';return begin()}
+function receive(d){if(d.t=='ready'){peerReady=true;if(!meReady)$('net').textContent='相手は準備できています。「振って遊ぶ」か「スワイプで遊ぶ」を押してください';return begin()}
 if(d.t=='next'){peerNext=true;return advance()}
 if(!M)return;
 if(d.t=='shot'){Q.push(d);if(!moving&&!mine()&&!glide)play(Q.shift());return}
@@ -239,7 +239,7 @@ if(q.done){busy=true;controls();title=`${h+1}番 終了`;$('card').hidden=false;
 function home(){sw=st=null;if(!M||mine())tb=0;$('back').hidden=!playing;$('s1').hidden=$('s2').hidden=!!M;$('quit').hidden=!room;$('ov').style.display='flex'}
 function leave(){const p=peer;peer=con=null;room=0;meReady=peerReady=false;p?.destroy();$('quit').hidden=true;$('s1').hidden=$('s2').hidden=false}
 let host=false;
-function bind(c){con=c;const m=$('net');c.on('open',()=>{m.textContent='接続しました。2人とも「振って遊ぶ」か「フリックで遊ぶ」を押すと対戦開始です';if(meReady)send({t:'ready'})});
+function bind(c){con=c;const m=$('net');c.on('open',()=>{m.textContent='接続しました。2人とも「振って遊ぶ」か「スワイプで遊ぶ」を押すと対戦開始です';if(meReady)send({t:'ready'})});
 c.on('data',d=>{if(c===con)receive(d)});
 c.on('close',()=>{if(c!==con)return;leave();solo();m.textContent='相手との接続が切れました';say('相手との接続が切れました。1人プレーで続けます')})}
 function net(code,asHost){const m=$('net');if(!window.Peer)return m.textContent='通信の部品を読み込めませんでした';
@@ -259,20 +259,22 @@ if(sp<sw.pk*.7||tb<sw.max*.35||now-sw.at>600)return hit()}
 if(now-drawn>40){drawn=now;draw()}}
 function hit(){const putt=$('club').value==5,pow=putt?Math.min(1.2,sw.pk/220*.7+sw.max/60*.3):Math.min(1.1,sw.pk/900*.7+sw.max/160*.3),cu=Math.max(-1,Math.min(1,((sw.a2||sw.a)[1])/60));swingTb=tb;sw=null;tb=0;navigator.vibrate?.(60);shot(Math.max(.05,pow),cu)}
 let st=null;const go=$('go');
-function down(e){if(busy||!mine())return;const el=e.currentTarget;if(flick){el.setPointerCapture(e.pointerId);st={y0:e.clientY,h:[[performance.now(),e.clientX,e.clientY]],from:null};say('下に引いて大きさを調整し、上へ速くはじく')}
+function down(e){if(busy||!mine())return;const el=e.currentTarget;if(flick){el.setPointerCapture(e.pointerId);st={y0:e.clientY,max:0,low:[e.clientX,e.clientY]};say('下に引いて強さを決め、指を離さず上へスワイプ')}
 else if(el==go){el.setPointerCapture(e.pointerId);sw={t:performance.now(),a:[0,0,0],max:0,pk:0};say('構えて…テイクバックから振り抜く！')}}
-function move(e){if(!flick||!st||!mine())return;const now=performance.now();st.h.push([now,e.clientX,e.clientY]);while(st.h.length>2&&now-st.h[0][0]>80)st.h.shift();
-if(st.from)return;const o=st.h[0];if((o[2]-e.clientY)/Math.max(16,now-o[0])>.6&&tb>0){st.from=o;return}
-tb=Math.max(0,Math.min(160,(e.clientY-st.y0)*1.3));draw()}
-function up(e){if(!mine())return;if(flick){if(!st)return;move(e);const f=st.from;st=null;if(!f){tb=0;draw();return say('打つ時は上へ速くはじいてください')}
-const dx=e.clientX-f[1],dy=f[2]-e.clientY,v=Math.min(1,dy/Math.max(30,performance.now()-f[0])/1.8),k=tb/160;swingTb=tb;tb=0;if(dy<15){draw();return}
-shot(Math.min(1.1,$('club').value==5?k*.95+v*.15:k*.75+v*.35),Math.max(-1,Math.min(1,dx/dy*2)))}
+// 引いた深さで強さが決まり、指が始めた位置まで戻ったら打つ（速さは関係ない）
+function move(e){if(!flick||!st||busy||!mine())return;const putt=$('club').value==5,x=e.clientX,y=e.clientY;
+if(y>=st.low[1])st.low=[x,y];
+tb=Math.max(0,Math.min(160,(y-st.y0)*(putt?.8:1.3)));st.max=Math.max(st.max,tb);
+if(y<=st.y0&&st.max>5){const dx=x-st.low[0],dy=st.low[1]-y,k=st.max/160;swingTb=st.max;st=null;tb=0;navigator.vibrate?.(60);
+return shot(Math.max(.05,putt?k:k*1.1),Math.max(-1,Math.min(1,dx/Math.max(1,dy)*2)))}
+draw()}
+function up(e){if(!mine())return;if(flick){if(!st)return;st=null;tb=0;draw();say('打つのをやめました。もう一度、下に引いてください')}
 else if(sw){if(sw.down)return hit();sw=null;tb=0;draw();say('振り下ろす前に指が離れました。もう一度')}}
 for(const el of[go,cv]){el.onpointerdown=down;el.onpointermove=move;el.onpointerup=up;el.onpointercancel=()=>{if(sw?.down)return hit();if(!mine())return;sw=st=null;tb=0;draw()}}
 function start(f){flick=f;
 if(room){meReady=true;send({t:'ready'});$('net').textContent=(host&&!con?.open?`部屋の番号は ${room} です。`:'')+'相手の準備を待っています…';return begin()}
 gen++;fly=glide=null;moving=false;sw=st=null;tb=0;h=0;sc=[];playing=true;$('card').hidden=true;$('ov').style.display='none';hole()}
-const noSensor=()=>{flick=true;if(playing&&H){controls();say('センサーを使えないため、フリック操作にしました')}};
+const noSensor=()=>{flick=true;if(playing&&H){controls();say('センサーを使えないため、スワイプ操作にしました')}};
 addEventListener('pagehide',e=>{if(!e.persisted)peer?.destroy()});
 $('hm').onclick=home;$('back').onclick=()=>$('ov').style.display='none';
 $('mk').onclick=()=>net(1000+Math.floor(Math.random()*9000),true);
