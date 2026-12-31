@@ -52,7 +52,14 @@ circ(H.c,14,'#9be37a');H.b.forEach(b=>circ(b,8,'#ead9a0'));if(H.w)circ(H.w,18,'#
 const f=loc(H.c);if(f[1]>2){const a=pr(f),b=pr(f,Math.max(3,f[1]*.04));g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();g.fillStyle='#e8552d';g.beginPath();g.moveTo(...b);g.lineTo(b[0]+34,b[1]+12);g.lineTo(b[0],b[1]+24);g.fill()}
 const q=loc(p);if(q[1]>2){const s=pr(q),a=pr(q,z);g.fillStyle='#0005';g.beginPath();g.ellipse(s[0],s[1],9,4,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(a[0],a[1]-8,Math.max(5,Math.min(13,F*.2/q[1])),0,7);g.fill()}
 if(!fly){const i=+$('club').value,hd=(x,y,c)=>{g.fillStyle=c;g.beginPath();if(i==0)g.ellipse(x,y,26,19,0,0,7);else if(i==5)g.rect(x-24,y-8,48,16);else{g.moveTo(x-18,y-15-i*2);g.lineTo(x+12,y-10);g.lineTo(x+16,y+10);g.lineTo(x-16,y+10)}g.fill()},stick=(a,b,w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()};
-if(q[1]>2){const[x,y]=pr(q);stick([x-190,y+150],[x-34,y-4],9,'#ddd');hd(x-34,y-6,'#222')}
+if(q[1]>2){const[x,y]=pr(q);const an=Math.min(270,tb*1.7),hx=x-130,hy=y-110-an*.5;
+g.save();g.translate(hx,hy);g.rotate(an*Math.PI/180);
+stick([0,0],[104,134],9,'#ddd');stick([0,0],[26,33],14,'#333');
+g.fillStyle='#222';g.beginPath();
+if(i==0){g.moveTo(100,124);g.lineTo(160,124);g.ellipse(130,124,30,28,0,0,Math.PI)}
+else if(i==5)g.rect(100,124,60,18);
+else{g.moveTo(102,124);g.lineTo(156,124);g.lineTo(158,138+(i-1)*4);g.lineTo(104,140)}
+g.fill();stick([102,124],[i==0?160:156,124],6,'#ff5a2a');g.restore()}
 const cx=130,cy=Ht-170,an=Math.min(270,tb*1.7),t=an*Math.PI/180,L=[105,95,88,82,78,72][i],E=[cx-Math.sin(t)*L,cy+Math.cos(t)*L];
 g.fillStyle='#000a';g.fillRect(10,Ht-320,240,310);stick([cx,cy-55],[cx,cy+45],10,'#fff');stick([cx,cy+45],[cx-30,cy+115],10,'#fff');stick([cx,cy+45],[cx+30,cy+115],10,'#fff');g.fillStyle='#fff';g.beginPath();g.arc(cx,cy-80,20,0,7);g.fill();
 stick([cx,cy-30],E,7,'#ffd23f');hd(...E,'#ffd23f');g.fillStyle='#fff';g.font='bold 26px sans-serif';g.textAlign='center';g.fillText(CL[i][0],130,Ht-290);g.fillText('テイクバック '+Math.round(Math.min(100,tb/1.6))+'%',130,Ht-22)}
