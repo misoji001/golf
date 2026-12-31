@@ -11,7 +11,7 @@ html,body{height:100%}body{background:var(--bg);color:var(--ink);font:15px -appl
 #top,#msg{padding:6px 10px;text-align:center}#top{font-weight:700}#msg{min-height:44px;font-size:14px}
 canvas{flex:1;min-height:0;width:100%;display:block}
 .row{display:flex;gap:6px;padding:0 8px 6px}
-button,select{font:700 16px inherit;font-family:inherit;color:var(--ink);background:var(--btn);border:1px solid #6a8f72;border-radius:10px;padding:10px;flex:1}
+button,select{font:700 16px -apple-system,sans-serif;color:var(--ink);background:var(--btn);border:1px solid #6a8f72;border-radius:10px;padding:10px;flex:1}
 #go{background:var(--go);color:#fff;border:0;font-size:22px;height:92px;touch-action:none}
 #ov{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px;text-align:center;overflow:auto}
 #ov button{flex:none}table{border-collapse:collapse;width:100%;font-size:13px}td{border:1px solid #6a8f72;padding:3px}
@@ -28,7 +28,7 @@ const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
 const CL=[['ドライバー',230,.13],['5番アイアン',165,.17],['9番アイアン',125,.23],['PW',95,.27],['SW',60,.32],['パター',35,0]];
 CL.forEach((c,i)=>$('club').add(new Option(`${c[0]} ${c[1]}y`,i)));
 const PAR=[4,4,3,5,4,3,4,5,4,4,3,4,5,4,3,4,4,5],LEN=[340,370,150,480,320,135,390,500,360,350,170,300,470,380,120,330,400,520],BEND=[0,35,0,-50,25,0,-30,40,0,-25,0,45,30,-40,0,0,35,-45];
-let h=0,H,ball,aim=0,n=0,sc=[],wind,busy=false,flick=false,fly=null,got=0;
+let h=0,H,ball,aim=0,n=0,sc=[],wind,busy=false,flick=false,fly=null,got=0,tb=0,drawn=0;
 const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function seg(p,a,b){const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y)));return Math.hypot(p[0]-a[0]-x*t,p[1]-a[1]-y*t)}
 const line=p=>Math.min(seg(p,H.t,H.m),seg(p,H.m,H.c));
@@ -51,6 +51,11 @@ for(const[w,col]of[[55,'#3f8a3f'],[22,'#67b84f']])for(const[a,b]of[[H.t,H.m],[H.
 circ(H.c,14,'#9be37a');H.b.forEach(b=>circ(b,8,'#ead9a0'));if(H.w)circ(H.w,18,'#2f7fc1');circ(H.c,.6,'#123');
 const f=loc(H.c);if(f[1]>2){const a=pr(f),b=pr(f,Math.max(3,f[1]*.04));g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();g.fillStyle='#e8552d';g.beginPath();g.moveTo(...b);g.lineTo(b[0]+34,b[1]+12);g.lineTo(b[0],b[1]+24);g.fill()}
 const q=loc(p);if(q[1]>2){const s=pr(q),a=pr(q,z);g.fillStyle='#0005';g.beginPath();g.ellipse(s[0],s[1],9,4,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(a[0],a[1]-8,Math.max(5,Math.min(13,F*.2/q[1])),0,7);g.fill()}
+if(!fly){const i=+$('club').value,hd=(x,y,c)=>{g.fillStyle=c;g.beginPath();if(i==0)g.ellipse(x,y,26,19,0,0,7);else if(i==5)g.rect(x-24,y-8,48,16);else{g.moveTo(x-18,y-15-i*2);g.lineTo(x+12,y-10);g.lineTo(x+16,y+10);g.lineTo(x-16,y+10)}g.fill()},stick=(a,b,w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()};
+if(q[1]>2){const[x,y]=pr(q);stick([x-190,y+150],[x-34,y-4],9,'#ddd');hd(x-34,y-6,'#222')}
+const cx=130,cy=Ht-170,an=Math.min(270,tb*1.7),t=an*Math.PI/180,L=[105,95,88,82,78,72][i],E=[cx-Math.sin(t)*L,cy+Math.cos(t)*L];
+g.fillStyle='#000a';g.fillRect(10,Ht-320,240,310);stick([cx,cy-55],[cx,cy+45],10,'#fff');stick([cx,cy+45],[cx-30,cy+115],10,'#fff');stick([cx,cy+45],[cx+30,cy+115],10,'#fff');g.fillStyle='#fff';g.beginPath();g.arc(cx,cy-80,20,0,7);g.fill();
+stick([cx,cy-30],E,7,'#ffd23f');hd(...E,'#ffd23f');g.fillStyle='#fff';g.font='bold 26px sans-serif';g.textAlign='center';g.fillText(CL[i][0],130,Ht-290);g.fillText('テイクバック '+Math.round(Math.min(100,tb/1.6))+'%',130,Ht-22)}
 const k=Math.min(150/(LEN[h]+40),1),M=q=>[W-80+q[0]*k,190-q[1]*k],dot=(q,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(...M(q),r,0,7);g.fill()};
 g.fillStyle='#0006';g.fillRect(W-150,20,140,190);g.strokeStyle='#8fd878';g.lineWidth=10;g.beginPath();g.moveTo(...M(H.t));g.lineTo(...M(H.m));g.lineTo(...M(H.c));g.stroke();
 if(H.w)dot(H.w,7,'#4aa8ff');dot(H.c,7,'#e8552d');dot(p,5,'#fff');g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(...M(p));g.lineTo(...M([p[0]+S*60,p[1]+C*60]));g.stroke()}
@@ -76,15 +81,19 @@ $('nx').onclick=()=>{$('ov').style.display='none';if(last){h=0;sc=[]}else h++;ho
 let sw=null;
 function motion(e){const r=e.rotationRate;if(!r||r.alpha==null)return;got++;if(!sw)return;
 const now=performance.now(),dt=Math.min(.05,(now-sw.t)/1000);sw.t=now;const v=[r.alpha,r.beta,r.gamma],sp=Math.hypot(...v),putt=$('club').value==5;
-if(!sw.moving){if(sp<(putt?12:35))return;sw.moving=true}
-sw.a=sw.a.map((a,i)=>a+v[i]*dt);const ang=Math.hypot(...sw.a);
-if(!sw.down){if(ang>sw.max)sw.max=ang;else if(sw.max>(putt?8:40)&&ang<sw.max*.8)sw.down=true}
-else{sw.pk=Math.max(sw.pk,sp);if(ang<sw.max*.3){const pow=putt?Math.min(1.2,sw.pk/220*.7+sw.max/60*.3):Math.min(1.1,sw.pk/900*.7+sw.max/160*.3),cu=Math.max(-1,Math.min(1,sw.a[1]/50));sw=null;navigator.vibrate?.(60);shot(Math.max(.05,pow),cu)}}}
+if(!sw.down){if(sp>(putt?4:15))sw.a=sw.a.map((a,i)=>a+v[i]*dt);const ang=Math.hypot(...sw.a),dot=v.reduce((t,x,i)=>t+x*sw.a[i],0);tb=ang;
+if(ang>sw.max){sw.max=ang;sw.top=[...sw.a]}
+if(sw.max>(putt?5:25)&&dot<0&&sp>(putt?20:120)){sw.down=true;sw.at=now}}
+if(sw.down){sw.a2=(sw.a2||[...sw.a]).map((a,i)=>a+v[i]*dt);sw.pk=Math.max(sw.pk,sp);tb=Math.min(sw.max,Math.hypot(...sw.a2));
+if(sp<sw.pk*.7||tb<sw.max*.35||now-sw.at>600)return hit()}
+if(now-drawn>40){drawn=now;draw()}}
+function hit(){const putt=$('club').value==5,pow=putt?Math.min(1.2,sw.pk/220*.7+sw.max/60*.3):Math.min(1.1,sw.pk/900*.7+sw.max/160*.3),cu=Math.max(-1,Math.min(1,((sw.a2||sw.a)[1])/60));sw=null;tb=0;navigator.vibrate?.(60);shot(Math.max(.05,pow),cu)}
 let st=null;const go=$('go');
 go.onpointerdown=e=>{if(busy)return;go.setPointerCapture(e.pointerId);if(flick)st=[e.clientX,e.clientY,performance.now()];else{sw={t:performance.now(),a:[0,0,0],max:0,pk:0};say('構えて…テイクバックから振り抜く！')}};
-go.onpointerup=e=>{if(flick&&st){const dx=e.clientX-st[0],dy=st[1]-e.clientY,ms=Math.max(60,performance.now()-st[2]);st=null;if(dy>25)shot(Math.min(1.1,dy/ms/1.8*.5+dy/300*.6),Math.max(-1,Math.min(1,dx/dy*2)))}else if(sw){sw=null;say('インパクト前に指が離れました。もう一度')}};
-go.onpointercancel=()=>{sw=st=null};
-function start(f){flick=f;$('ov').style.display='none';go.textContent=f?'ここから上へフリック':'押しながらスイング';hole()}
+go.onpointermove=e=>{if(flick&&st){st[3]=Math.max(st[3]||st[1],e.clientY);if(e.clientY>=st[3]-5)st[2]=performance.now();tb=Math.max(0,Math.min(160,(st[3]-st[1])*2));draw()}};
+go.onpointerup=e=>{if(flick&&st){const dx=e.clientX-st[0],dy=(st[3]||st[1])-e.clientY,ms=Math.max(60,performance.now()-st[2]);st=null;tb=0;if(dy>25)shot(Math.min(1.1,dy/ms/1.8*.5+dy/300*.6),Math.max(-1,Math.min(1,dx/dy*2)))}else if(sw){if(sw.down)return hit();sw=null;tb=0;draw();say('振り下ろす前に指が離れました。もう一度')}};
+go.onpointercancel=()=>{if(sw?.down)return hit();sw=st=null;tb=0;draw()};
+function start(f){flick=f;$('ov').style.display='none';go.textContent=f?'下に引いて上へフリック':'押しながらスイング';hole()}
 const noSensor=()=>{start(true);say('センサーを使えないため、フリック操作にしました')};
 $('s1').onclick=async()=>{try{if(window.DeviceMotionEvent?.requestPermission&&await DeviceMotionEvent.requestPermission()!='granted')return noSensor();addEventListener('devicemotion',motion);start(false);setTimeout(()=>{if(!got)noSensor()},1500)}catch(e){noSensor()}};
 $('s2').onclick=()=>start(true);
