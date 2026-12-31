@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>スイングゴルフ18</title>
+<meta name="claude:search" content="スマホを振って打つ18ホールのゴルフゲーム。向きとクラブを選び、ボタンを押しながらスイングする。上にフリックして打つ操作もできる。">
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f7f0;--ink:#14331f;--btn:#fff;--go:#e8552d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f2117;--ink:#e6f2e4;--btn:#1d3a29}}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{height:100%}body{background:var(--bg);color:var(--ink);font:15px -apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#top,#msg{padding:6px 10px;text-align:center}#top{font-weight:700}#msg{min-height:44px;font-size:14px}
+canvas{flex:1;min-height:0;width:100%;display:block}
+.row{display:flex;gap:6px;padding:0 8px 6px}
+button,select{font:700 16px inherit;font-family:inherit;color:var(--ink);background:var(--btn);border:1px solid #6a8f72;border-radius:10px;padding:10px;flex:1}
+#go{background:var(--go);color:#fff;border:0;font-size:22px;height:92px;touch-action:none}
+#ov{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px;text-align:center;overflow:auto}
+#ov button{flex:none}table{border-collapse:collapse;width:100%;font-size:13px}td{border:1px solid #6a8f72;padding:3px}
+</style></head><body>
+<div id="top"></div><canvas id="c"></canvas><div id="msg"></div>
+<div class="row"><button id="l">◀ 向き</button><select id="club"></select><button id="r">向き ▶</button></div>
+<div class="row"><button id="go">押しながらスイング</button></div>
+<div id="ov"><h1>スイングゴルフ18</h1>
+<p>ボタンを親指で押さえてスマホを握り、構えて一瞬止まってから振ります。打ち終わるまで指は離しません。</p>
+<p><b>周りに人や物がないことを確かめ、ストラップを手首にかけてください。</b></p>
+<button id="s1">振って遊ぶ</button><button id="s2">フリックで遊ぶ（振らない）</button></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const CL=[['ドライバー',230,.13],['5番アイアン',165,.17],['9番アイアン',125,.23],['PW',95,.27],['SW',60,.32],['パター',35,0]];
+CL.forEach((c,i)=>$('club').add(new Option(`${c[0]} ${c[1]}y`,i)));
+const PAR=[4,4,3,5,4,3,4,5,4,4,3,4,5,4,3,4,4,5],LEN=[340,370,150,480,320,135,390,500,360,350,170,300,470,380,120,330,400,520],BEND=[0,35,0,-50,25,0,-30,40,0,-25,0,45,30,-40,0,0,35,-45];
+let h=0,H,ball,aim=0,n=0,sc=[],wind,busy=false,flick=false,fly=null,got=0;
+const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function seg(p,a,b){const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y)));return Math.hypot(p[0]-a[0]-x*t,p[1]-a[1]-y*t)}
+const line=p=>Math.min(seg(p,H.t,H.m),seg(p,H.m,H.c));
+function surf(p){if(D(p,H.c)<14)return'グリーン';if(H.w&&D(p,H.w)<18)return'池';if(H.b.some(b=>D(p,b)<8))return'バンカー';const d=line(p);return d<22?'フェアウェイ':d<55?'ラフ':'OB'}
+function hole(){const L=LEN[h],b=BEND[h],c=[b*.6,L],m=[b,L*.55],s=h%2?1:-1;
+H={t:[0,0],m,c,b:[[c[0]+s*19,L-6],[c[0]-s*15,L+14]],w:h%3==2?[c[0]-s*30,L-45]:h%4==1?[m[0]+s*30,m[1]]:null};
+if(L>250)H.b.push([m[0]-s*24,Math.min(220,m[1])]);
+ball=[0,0];n=0;const a=Math.random()*6.28,v=Math.floor(Math.random()*6);wind={v,x:Math.sin(a)*v,y:Math.cos(a)*v,a};setup('構えたら、ボタンを押してスイング')}
+function setup(t){const d=D(ball,H.c),s=surf(ball);let i=s=='グリーン'?5:CL.findIndex((c,i)=>i<5&&(CL[i+1]?.[1]??0)<d||i==4);if(d>230)i=0;$('club').value=i;
+const to=ball[1]<H.m[1]-60&&d>230?H.m:H.c;aim=Math.atan2(to[0]-ball[0],to[1]-ball[1]);busy=false;info();say(t);draw()}
+function info(){const a=['↑','↗','→','↘','↓','↙','←','↖'][Math.round(((wind.a-aim+12.57)%6.283)/.785)%8];
+$('top').textContent=`${h+1}番 Par${PAR[h]}｜${n+1}打目｜残り${Math.round(D(ball,H.c))}y｜${surf(ball)}｜風${a}${wind.v}m`}
+const say=t=>$('msg').textContent=t;
+function draw(p=ball,z=0){const W=cv.width=cv.clientWidth*2,Ht=cv.height=cv.clientHeight*2,F=W*.9,hz=Ht*.3,S=Math.sin(aim),C=Math.cos(aim),cam=fly?fly.cam:ball;
+const loc=q=>{const x=q[0]-cam[0],y=q[1]-cam[1];return[x*C-y*S,x*S+y*C+14]},pr=(q,z=0)=>[W/2+q[0]*F/q[1],hz+(6-z)*F/q[1]];
+function poly(pts,col){let a=pts.map(loc),o=[];a.forEach((q,i)=>{const r=a[(i+1)%a.length];if(q[1]>2)o.push(q);if((q[1]>2)!=(r[1]>2)){const t=(2-q[1])/(r[1]-q[1]);o.push([q[0]+(r[0]-q[0])*t,2])}});if(!o.length)return;g.beginPath();o.forEach(q=>g.lineTo(...pr(q)));g.fillStyle=col;g.fill()}
+const circ=(c,r,col)=>poly([...Array(20)].map((_,i)=>[c[0]+r*Math.cos(i*.314),c[1]+r*Math.sin(i*.314)]),col);
+g.fillStyle='#9fd3f0';g.fillRect(0,0,W,hz);g.fillStyle='#2f6b35';g.fillRect(0,hz,W,Ht);
+for(const[w,col]of[[55,'#3f8a3f'],[22,'#67b84f']])for(const[a,b]of[[H.t,H.m],[H.m,H.c]]){const d=D(a,b),x=(b[1]-a[1])/d*w,y=(a[0]-b[0])/d*w;poly([[a[0]+x,a[1]+y],[b[0]+x,b[1]+y],[b[0]-x,b[1]-y],[a[0]-x,a[1]-y]],col);circ(a,w,col);circ(b,w,col)}
+circ(H.c,14,'#9be37a');H.b.forEach(b=>circ(b,8,'#ead9a0'));if(H.w)circ(H.w,18,'#2f7fc1');circ(H.c,.6,'#123');
+const f=loc(H.c);if(f[1]>2){const a=pr(f),b=pr(f,Math.max(3,f[1]*.04));g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();g.fillStyle='#e8552d';g.beginPath();g.moveTo(...b);g.lineTo(b[0]+34,b[1]+12);g.lineTo(b[0],b[1]+24);g.fill()}
+const q=loc(p);if(q[1]>2){const s=pr(q),a=pr(q,z);g.fillStyle='#0005';g.beginPath();g.ellipse(s[0],s[1],9,4,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(a[0],a[1]-8,Math.max(5,Math.min(13,F*.2/q[1])),0,7);g.fill()}
+const k=Math.min(150/(LEN[h]+40),1),M=q=>[W-80+q[0]*k,190-q[1]*k],dot=(q,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(...M(q),r,0,7);g.fill()};
+g.fillStyle='#0006';g.fillRect(W-150,20,140,190);g.strokeStyle='#8fd878';g.lineWidth=10;g.beginPath();g.moveTo(...M(H.t));g.lineTo(...M(H.m));g.lineTo(...M(H.c));g.stroke();
+if(H.w)dot(H.w,7,'#4aa8ff');dot(H.c,7,'#e8552d');dot(p,5,'#fff');g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(...M(p));g.lineTo(...M([p[0]+S*60,p[1]+C*60]));g.stroke()}
+function shot(pow,curve){if(busy)return;busy=true;const i=+$('club').value,c=CL[i],s=surf(ball),putt=i==5;
+const lie=putt?1:s=='バンカー'?(i==4?.85:.55):s=='ラフ'?.85:1,d=c[1]*pow*lie,S=Math.sin(aim),C=Math.cos(aim),side=curve*d*(putt?.04:.16),w=putt?0:d/230*2.2;
+const from=[...ball],at=(t,len)=>[from[0]+S*len*t+C*side*t*t+wind.x*w*t*t,from[1]+C*len*t-S*side*t*t+wind.y*w*t*t];
+const carry=putt?d:d*.9,roll=putt?0:d*.1*(i<2?1.2:.6),end=at(1,carry);
+fly={cam:from};n++;const T=putt?1500:2200,t0=performance.now();
+(function step(now){let t=Math.max(0,Math.min(1,(now-t0)/T)),p,z=0;
+if(putt){const e=1-(1-t)*(1-t);p=at(e,carry);if(D(p,H.c)<.9&&carry*(1-e)<7){fly=null;return holed()}}
+else if(t<.75){const u=t/.75;p=at(u,carry);z=4*c[2]*carry*u*(1-u);if(u>.6)fly.cam=[from[0]+(p[0]-from[0])*(u-.6),from[1]+(p[1]-from[1])*(u-.6)]}
+else{const u=(t-.75)*4;p=[end[0]+S*roll*u,end[1]+C*roll*u]}
+draw(p,z);if(t<1)return requestAnimationFrame(step);
+fly=null;const r=surf(p);
+if(r=='池'||(surf(end)=='池')||r=='OB'){n++;setup((r=='OB'?'OB':'池ポチャ')+'。1打罰で打ち直し');return check()}
+ball=p;if(D(p,H.c)<1.2)return holed();
+setup(`${Math.round(D(from,p))}y ${curve>.3?'スライス':curve<-.3?'フック':'ナイスショット'}（パワー${Math.round(pow*100)}%）`);check()})(t0)}
+function check(){if(n>=PAR[h]+5){busy=true;end('打数制限。次のホールへ')}}
+function holed(){const d=n-PAR[h];end(n==1?'ホールインワン！':d<-1?'イーグル！':d==-1?'バーディ！':d==0?'パー！':d==1?'ボギー':`+${d}`)}
+function end(t){sc[h]=n;const tot=sc.reduce((a,b)=>a+b,0),par=PAR.slice(0,h+1).reduce((a,b)=>a+b,0),df=tot-par,last=h==17;
+$('ov').style.display='flex';$('ov').innerHTML=`<h2>${h+1}番 ${t}</h2><table><tr><td>ホール<td>Par<td>打数</tr>${sc.map((s,i)=>`<tr><td>${i+1}<td>${PAR[i]}<td>${s}</tr>`).join('')}</table><p>合計 ${tot}（${df>0?'+':''}${df||'±0'}）</p><button id="nx">${last?'もう一度18ホール':'次のホール'}</button>`;
+$('nx').onclick=()=>{$('ov').style.display='none';if(last){h=0;sc=[]}else h++;hole()}}
+let sw=null;
+function motion(e){const r=e.rotationRate;if(!r||r.alpha==null)return;got++;if(!sw)return;
+const now=performance.now(),dt=Math.min(.05,(now-sw.t)/1000);sw.t=now;const v=[r.alpha,r.beta,r.gamma],sp=Math.hypot(...v),putt=$('club').value==5;
+if(!sw.moving){if(sp<(putt?12:35))return;sw.moving=true}
+sw.a=sw.a.map((a,i)=>a+v[i]*dt);const ang=Math.hypot(...sw.a);
+if(!sw.down){if(ang>sw.max)sw.max=ang;else if(sw.max>(putt?8:40)&&ang<sw.max*.8)sw.down=true}
+else{sw.pk=Math.max(sw.pk,sp);if(ang<sw.max*.3){const pow=putt?Math.min(1.2,sw.pk/220*.7+sw.max/60*.3):Math.min(1.1,sw.pk/900*.7+sw.max/160*.3),cu=Math.max(-1,Math.min(1,sw.a[1]/50));sw=null;navigator.vibrate?.(60);shot(Math.max(.05,pow),cu)}}}
+let st=null;const go=$('go');
+go.onpointerdown=e=>{if(busy)return;go.setPointerCapture(e.pointerId);if(flick)st=[e.clientX,e.clientY,performance.now()];else{sw={t:performance.now(),a:[0,0,0],max:0,pk:0};say('構えて…テイクバックから振り抜く！')}};
+go.onpointerup=e=>{if(flick&&st){const dx=e.clientX-st[0],dy=st[1]-e.clientY,ms=Math.max(60,performance.now()-st[2]);st=null;if(dy>25)shot(Math.min(1.1,dy/ms/1.8*.5+dy/300*.6),Math.max(-1,Math.min(1,dx/dy*2)))}else if(sw){sw=null;say('インパクト前に指が離れました。もう一度')}};
+go.onpointercancel=()=>{sw=st=null};
+function start(f){flick=f;$('ov').style.display='none';go.textContent=f?'ここから上へフリック':'押しながらスイング';hole()}
+const noSensor=()=>{start(true);say('センサーを使えないため、フリック操作にしました')};
+$('s1').onclick=async()=>{try{if(window.DeviceMotionEvent?.requestPermission&&await DeviceMotionEvent.requestPermission()!='granted')return noSensor();addEventListener('devicemotion',motion);start(false);setTimeout(()=>{if(!got)noSensor()},1500)}catch(e){noSensor()}};
+$('s2').onclick=()=>start(true);
+$('l').onclick=()=>{if(!busy){aim-=.05;info();draw()}};$('r').onclick=()=>{if(!busy){aim+=.05;info();draw()}};
+$('club').onchange=()=>{if(!busy)draw()};
+</script></body></html>
