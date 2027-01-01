@@ -310,9 +310,11 @@ peers.push(c);c.on('open',lobby);
 c.on('data',d=>{if(!peers.includes(c))return;if(d.t=='ready'){c.ready=true;return lobby()}if(!M||c.k==null)return;for(const o of peers)if(o!==c&&o.open)o.send(d);receive(d)});
 c.on('close',()=>{if(!peers.includes(c))return;peers=peers.filter(o=>o!==c);if(M&&c.k!=null){send({t:'left',k:c.k});drop(c.k)}else lobby()})}
 function net(code,asHost){const m=$('net');if(!window.Peer)return m.textContent='通信の部品を読み込めませんでした';
-leave();solo();playing=false;host=asHost;$('back').hidden=true;$('card').hidden=true;gen++;room=code;$('quit').hidden=false;m.textContent='接続中…';const id='swgolf18-'+code;
+leave();solo();playing=false;host=asHost;$('back').hidden=true;$('card').hidden=true;gen++;room=code;$('quit').hidden=false;m.textContent='①通信サーバーに接続中…';const id='swgolf18-'+code;
 peer=host?new Peer(id):new Peer();
-peer.on('open',()=>{if(host)lobby();else bind(peer.connect(id,{reliable:true}))});
+let opened=false;peer.on('open',()=>{opened=true;if(host)lobby();else{m.textContent='②部屋を作った人に接続中…';bind(peer.connect(id,{reliable:true}))}});
+// 20秒たっても進まないときは、どこで止まったかを表示する
+const mine_=peer;setTimeout(()=>{if(peer!==mine_||M)return;if(!opened)m.textContent='①通信サーバーにつながりません。Claudeアプリの中ではなくSafariで開いているか確認してください';else if(!host&&!con?.open)m.textContent='②部屋を作った人につながりません。相手がゲーム画面を開いたままか確認し、同じWi-Fiでも試してください'},20000);
 peer.on('connection',accept);
 peer.on('disconnected',()=>{const p=peer;setTimeout(()=>{if(p&&p===peer&&!p.destroyed&&p.disconnected)p.reconnect()},1000)});
 peer.on('error',e=>{const why={'peer-unavailable':'その番号の部屋が見つかりません。番号と、部屋を作った人がゲームを開いたままかを確認してください','unavailable-id':'この番号は使用中です。もう一度部屋を作ってください',network:'通信サーバーにつながりません',webrtc:'端末同士を直接つなげません。同じWi-Fiで試してください'}[e?.type]||'接続できません';m.textContent=`${why}（${e?.type||'不明'}）。Claudeの画面内では通信対戦は使えません`})}
