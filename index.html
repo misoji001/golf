@@ -76,14 +76,29 @@ if(H.w){const o=blob(H.w,18.5),sc=k=>o.map(q=>[H.w[0]+(q[0]-H.w[0])*k,H.w[1]+(q[
 function hole(){const L=LEN[h],b=BEND[h],c=[b*.6,L],m=[b,L*.55],s=h%2?1:-1;
 H={t:[0,0],m,c,b:[[c[0]+s*19,L-6],[c[0]-s*15,L+14]],w:h%3==2?[c[0]-s*30,L-45]:h%4==1?[m[0]+s*30,m[1]]:null};
 if(L>250)H.b.push([m[0]-s*24,Math.min(220,m[1])]);
-const rnd=k=>room?Math.abs(Math.sin(room*13+h*7+k))*1e4%1:Math.random(),a=rnd(1)*6.28,v=Math.floor(rnd(2)*6);wind={v,x:Math.sin(a)*v,y:Math.cos(a)*v,a};scenery();
+const rnd=k=>room?Math.abs(Math.sin(room*13+h*7+k))*1e4%1:Math.random(),a=rnd(1)*6.28,v=Math.floor(rnd(2)*6);wind={v,x:Math.sin(a)*v,y:Math.cos(a)*v,a};H.sa=rnd(3)*6.28;H.sm=1+rnd(4)*.8;scenery();
 if(M){M.P.forEach(q=>{q.ball=[0,0];q.n=0;q.done=false});M.turn=M.first;ball=[0,0];n=0;aim=autoAim(ball);return turnStart('')}
 ball=[0,0];n=0;setup(timing?'画面をタップするとゲージが動きます':flick?'画面を下に引いて、指を離さず上へスワイプ':'構えたら、ボタンを押してスイング')}
 const autoClub=p=>{const d=D(p,H.c);return d>230?0:surf(p)=='グリーン'?5:CL.findIndex((c,i)=>i<5&&(CL[i+1]?.[1]??0)<d||i==4)};
 const autoAim=p=>{const to=p[1]<H.m[1]-60&&D(p,H.c)>230?H.m:H.c;return Math.atan2(to[0]-p[0],to[1]-p[1])};
 function setup(t){$('club').value=autoClub(ball);aim=autoAim(ball);busy=false;controls();info();say(t);draw()}
 const mine=()=>!M||M.turn==M.me;
-function controls(){$('go').parentElement.style.display=timing||flick?'none':'';if(timing&&H&&!gz)gauge(0);const off=!!M&&(!mine()||moving);for(const i of['l','r','club','go'])$(i).disabled=off;
+// カップ周りの傾斜：その地点で球が下る向きと強さ
+// 地面の高さ：コース全体のゆるい起伏＋グリーンの傾き（池の周りは平ら）
+function hgt(p){const[x,y]=p,a=H.sa,dx=x-H.c[0],dy=y-H.c[1],t=Math.max(0,Math.min(1,(24-Math.hypot(dx,dy))/12)),f=t*t*(3-2*t);
+const w=H.w?Math.max(0,Math.min(1,(D(p,H.w)-18)/15)):1,wave=.45*Math.sin(x/17+a)*Math.cos(y/23+a*2)+.25*Math.sin((x+y)/11+a*3),bank=Math.max(0,Math.min(1,(line(p)-16)/30)),roll2=wave*(1-f)*3.2+.5*Math.sin(y/9+a)*Math.sin(x/13+a*2)*(1-f)+3*bank*bank*(3-2*bank)*(1-f);
+return w*(roll2+wave*.5*f-f*.03*H.sm*(Math.sin(a)*dx+Math.cos(a)*dy))}
+function slope(p){const e=.1,x=(hgt([p[0]-e,p[1]])-hgt([p[0]+e,p[1]]))/(2*e)*40,y=(hgt([p[0],p[1]-e])-hgt([p[0],p[1]+e]))/(2*e)*40,k=Math.min(1,2.6/(Math.hypot(x,y)||1));return[x*k,y*k]}
+// 輪郭を細かく分けて、地面の起伏に沿わせる
+function dens(pts){const o=[];pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],n=Math.max(1,Math.ceil(D(a,b)/6));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])});return o}
+// パットは摩擦と傾斜を少しずつ計算する（同じ条件なら両方の画面で同じ転がりになる）
+const FRIC=4;
+function sim(from,vx,vy){const dt=1/240,pts=[[...from]];let[x,y]=from,cup=false;
+for(let k=0;k<2400;k++){const v=Math.hypot(vx,vy),s=slope([x,y]);if(v<=FRIC*dt)break;vx+=(s[0]-FRIC*vx/v)*dt;vy+=(s[1]-FRIC*vy/v)*dt;x+=vx*dt;y+=vy*dt;pts.push([x,y]);if(D([x,y],H.c)<.35&&Math.hypot(vx,vy)<7.5){cup=true;break}}
+return{pts,cup,T:Math.max(300,pts.length*dt*1000)}}
+function puttRoll(from,aim,d){const v=Math.sqrt(2*FRIC*d);return sim(from,Math.sin(aim)*v,Math.cos(aim)*v)}
+const gridOn=()=>+$('club').value==5&&D(ball,H.c)<18;
+function controls(){$('go').parentElement.style.display=timing||flick?'none':'';if(timing&&H&&!gz&&!rg)gauge(0);const off=!!M&&(!mine()||moving);for(const i of['l','r','club','go'])$(i).disabled=off;
 $('go').textContent=M&&!mine()?'相手の番（観戦中）':timing?(gz?'ここで止める！':'ゲージを動かす'):flick?'下に引いて上へスワイプ':'押しながらスイング'}
 function info(){const a=['↑','↗','→','↘','↓','↙','←','↖'][Math.round(((wind.a-aim+12.57)%6.283)/.785)%8];
 $('top').textContent=`${h+1}番 Par${PAR[h]}｜${n+1}打目｜残り${Math.round(D(ball,H.c))}y｜${surf(ball)}｜風${a}${wind.v}m`;score()}
@@ -97,13 +112,13 @@ const say=t=>$('msg').textContent=t;
 let zoom=null;
 let clubY=0,clubX=0;
 function draw(p=ball,z=0,sink=0){const W=cv.width=cv.clientWidth*2,Ht=cv.height=cv.clientHeight*2,F=W*.9,hz=Ht*.3,yaw=glide?glide.yaw:aim,S=Math.sin(yaw),C=Math.cos(yaw),other=M&&!mine(),Z=zoom&&fly&&!glide?zoom:null,zk=Z?Z.k:0;
-let cam=glide?glide.cam:fly?fly.cam:ball,eye=4.5+(glide?glide.lift:fly?fly.lift||0:0);
+let cam=glide?glide.cam:fly?fly.cam:ball,eye=4.5+(glide?glide.lift:fly?fly.lift||0:0);const gh=glide?glide.gh:fly&&fly.gh!=null?fly.gh:hgt(cam);
 if(Z){// カップを手前に大きく映す。手前に残っているボールの分だけ引く
 const dep=Math.max(7,Math.min(14,4.5*F/(Ht*.32)))+Math.max(0,(H.c[0]-Z.p[0])*S+(H.c[1]-Z.p[1])*C),f=H.c[0]*S+H.c[1]*C-dep+10,l=(H.c[0]+Z.p[0])/2*C-(H.c[1]+Z.p[1])/2*S;
 cam=[cam[0]+(S*f+C*l-cam[0])*zk,cam[1]+(C*f-S*l-cam[1])*zk];eye+=(4.5-eye)*zk}
 if(M&&!glide&&!fly&&!moving&&mine())pose();
-const loc=q=>{const x=q[0]-cam[0],y=q[1]-cam[1];return[x*C-y*S,x*S+y*C+10]},pr=(q,z=0)=>[W/2+q[0]*F/q[1],hz+(eye-z)*F/q[1]];
-function poly(pts,col){let a=pts.map(loc),o=[];a.forEach((q,i)=>{const r=a[(i+1)%a.length];if(q[1]>2)o.push(q);if((q[1]>2)!=(r[1]>2)){const t=(2-q[1])/(r[1]-q[1]);o.push([q[0]+(r[0]-q[0])*t,2])}});if(!o.length)return;g.beginPath();o.forEach(q=>g.lineTo(...pr(q)));g.fillStyle=col;g.fill()}
+const loc=q=>{const x=q[0]-cam[0],y=q[1]-cam[1];return[x*C-y*S,x*S+y*C+10,hgt(q)]},pr=(q,z=0)=>[W/2+q[0]*F/q[1],hz+((q[1]<60?Math.max(.8,eye+gh-(q[2]||0)):eye+gh-(q[2]||0))-z)*F/q[1]];
+function poly(pts,col){let a=dens(pts).map(loc),o=[];a.forEach((q,i)=>{const r=a[(i+1)%a.length];if(q[1]>2)o.push(q);if((q[1]>2)!=(r[1]>2)){const t=(2-q[1])/(r[1]-q[1]);o.push([q[0]+(r[0]-q[0])*t,2,q[2]+(r[2]-q[2])*t])}});if(!o.length)return;g.beginPath();o.forEach(q=>g.lineTo(...pr(q)));g.fillStyle=col;g.fill()}
 const circ=(c,r,col)=>poly([...Array(20)].map((_,i)=>[c[0]+r*Math.cos(i*.314),c[1]+r*Math.sin(i*.314)]),col);
 // 空・雲・遠くの山と森（向きに合わせて横に流れる）
 const sky=g.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#4f9ede');sky.addColorStop(1,'#d5ecf4');g.fillStyle=sky;g.fillRect(0,0,W,hz+1);
@@ -113,7 +128,7 @@ const ridge=(col,base,amp,f,k)=>{g.fillStyle=col;g.beginPath();g.moveTo(0,hz+2);
 ridge('#8fb4c4',Ht*.02,Ht*.075,5,1);ridge('#5d8a78',Ht*.008,Ht*.035,11,2);ridge('#3b6b45',2,Ht*.014,90,4);
 const land=g.createLinearGradient(0,hz,0,Ht);land.addColorStop(0,'#3f7040');land.addColorStop(1,'#2c6a2e');g.fillStyle=land;g.fillRect(0,hz,W,Ht-hz);
 // 地面：セカンドカット → ラフ → フェアウェイ（刈り目つき）
-const shape=(pts)=>{const a=pts.map(loc),o=[];a.forEach((q,i)=>{const r=a[(i+1)%a.length];if(q[1]>2)o.push(q);if((q[1]>2)!=(r[1]>2)){const t=(2-q[1])/(r[1]-q[1]);o.push([q[0]+(r[0]-q[0])*t,2])}});return o.map(q=>pr(q))};
+const shape=(pts)=>{const a=dens(pts).map(loc),o=[];a.forEach((q,i)=>{const r=a[(i+1)%a.length];if(q[1]>2)o.push(q);if((q[1]>2)!=(r[1]>2)){const t=(2-q[1])/(r[1]-q[1]);o.push([q[0]+(r[0]-q[0])*t,2,q[2]+(r[2]-q[2])*t])}});return o.map(q=>pr(q))};
 const ring=(c,r)=>[...Array(24)].map((_,i)=>[c[0]+r*Math.cos(i*.2618),c[1]+r*Math.sin(i*.2618)]);
 const corridor=w=>{const out=[];for(const[a,b]of[[H.t,H.m],[H.m,H.c]]){const d=D(a,b),x=(b[1]-a[1])/d*w,y=(a[0]-b[0])/d*w;out.push([[a[0]+x,a[1]+y],[b[0]+x,b[1]+y],[b[0]-x,b[1]-y],[a[0]-x,a[1]-y]],ring(a,w),ring(b,w))}return out};
 // 向きをそろえて1つのパスにする（重なりが抜けないように）
@@ -130,6 +145,11 @@ circ(H.c,18,'#5aa845');circ(H.c,14,'#93dd72');g.save();path2([ring(H.c,14)]);g.c
 for(const o of H.bs){poly(o.lip,'#8a7a45');poly(o.sand,'#ecd9a2');g.save();path2([o.sand]);g.clip();g.fillStyle='rgba(150,115,55,.35)';for(let i=0;i<40;i++){const q=loc([o.c[0]+Math.sin(i*12.9)*7,o.c[1]+Math.cos(i*7.3)*7]);if(q[1]>6){const[x,y]=pr(q);g.fillRect(x,y,3,2)}}g.restore()}
 // 池
 if(H.w){poly(H.pond[0],'#7d7a55');poly(H.pond[1],'#2b73ae');poly(H.pond[2],'#1f5c96');g.strokeStyle='rgba(220,245,255,.6)';g.lineWidth=2;g.beginPath();for(let i=0;i<14;i++){const x=H.w[0]+Math.sin(i*5.1)*12,y=H.w[1]+Math.cos(i*3.7)*12,a=loc([x-2,y]),b=loc([x+2,y]);if(a[1]>4&&b[1]>4){g.moveTo(...pr(a));g.lineTo(...pr(b))}}g.stroke()}
+if(gridOn()){const now=performance.now()/1000,N=14,S2=2;g.lineWidth=2;
+for(let ax=0;ax<2;ax++)for(let i=-N;i<=N;i+=S2)for(let j=-N;j<N;j+=S2){const at=u=>ax?[H.c[0]+j+u,H.c[1]+i]:[H.c[0]+i,H.c[1]+j+u];if(D(at(1),H.c)>N+1)continue;
+const a=loc(at(0)),b=loc(at(S2));if(a[1]<3||b[1]<3)continue;const v=slope(at(1))[ax?0:1],m=Math.min(1,Math.abs(v)/2);
+g.strokeStyle=`rgba(${190+65*m|0},255,${210-150*m|0},.45)`;g.beginPath();g.moveTo(...pr(a));g.lineTo(...pr(b));g.stroke();
+const u=((now*v*1.4)%S2+S2)%S2,q=loc(at(u));if(q[1]>3){const[x,y]=pr(q),r=Math.max(1.5,Math.min(5,F*.05/q[1]));g.fillStyle='#fff';g.fillRect(x-r/2,y-r/2,r,r)}}}
 circ(H.c,.42,'#e8f5e0');circ(H.c,.35,'#123');
 // 立っている物は遠い順に描く：木・白杭・ティーマーク・ピン
 const up=[],add=(p,f)=>{const q=loc(p);if(q[1]>7&&Math.abs(q[0])<q[1]*.75+16)up.push([q[1],q,f])};
@@ -143,7 +163,7 @@ if(M)M.P.forEach((o,k)=>{if(o.done||(k==M.turn&&!glide))return;const r=loc(o.bal
 const q=loc(p);if(!glide&&q[1]>2){const s=pr(q),a=pr(q,z),br0=Math.max(2.5,Math.min(12,F*.1/q[1])),br=br0+(Math.max(br0,F*.14/q[1])-br0)*zk;
 if(!sink){g.fillStyle='#0005';g.beginPath();g.ellipse(s[0],s[1],br*.9,br*.4,0,0,7);g.fill()}
 // カップの見た目の中心と半径
-const c=loc(H.c),o=pr(c),rx=.35*F/c[1],ry=(pr([c[0],c[1]-.35])[1]-pr([c[0],c[1]+.35])[1])/2;
+const c=loc(H.c),o=pr(c),rx=.35*F/c[1],ry=(pr([c[0],c[1]-.35,c[2]])[1]-pr([c[0],c[1]+.35,c[2]])[1])/2;
 g.save();if(sink){// 手前のふちより下は隠れる
 g.beginPath();g.moveTo(o[0]-rx,o[1]);g.ellipse(o[0],o[1],rx,ry,0,Math.PI,0,true);g.lineTo(o[0]+rx,0);g.lineTo(o[0]-rx,0);g.closePath();g.clip()}
 g.fillStyle=color(M?.turn);g.beginPath();g.arc(a[0],a[1]-br*.8+sink*(br*2+ry),br,0,7);g.fill();g.restore();
@@ -164,6 +184,8 @@ g.fill();stick([102,124],[i==0?160:156,124],6,'#ff5a2a');g.restore()}
 const cx=130,cy=Ht-170,an=ang,t=an*Math.PI/180,L=[105,95,88,82,78,72][i],E=[cx-Math.sin(t)*L,cy+Math.cos(t)*L];
 if(!timing){g.fillStyle='#000a';g.fillRect(10,Ht-320,240,310);stick([cx,cy-55],[cx,cy+45],10,me);stick([cx,cy+45],[cx-30,cy+115],10,me);stick([cx,cy+45],[cx+30,cy+115],10,me);g.fillStyle=me;g.beginPath();g.arc(cx,cy-80,20,0,7);g.fill();
 stick([cx,cy-30],E,7,'#ffd23f');hd(...E,'#ffd23f');g.fillStyle='#fff';g.font='bold 26px sans-serif';g.textAlign='center';g.fillText((other?'相手 ':'')+CL[i][0],130,Ht-290);g.fillText('テイクバック '+Math.round(Math.max(0,Math.min(100,tb/1.6)))+'%',130,Ht-22)}}
+if(gridOn()&&!fly&&!glide){const dx=H.c[0]-ball[0],dy=H.c[1]-ball[1],d=Math.hypot(dx,dy)||1,m=slope([ball[0]+dx/2,ball[1]+dy/2]),down=(m[0]*dx+m[1]*dy)/d,side=(m[0]*dy-m[1]*dx)/d,cm=Math.round(Math.abs(down)*d*3);
+const t=(down>0?'↓下り ':'↑上り ')+cm+'cm'+(Math.abs(side)>.2?(side>0?'　右に切れる':'　左に切れる'):'');g.font='bold 30px sans-serif';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#000a';g.strokeText(t,W/2,hz-20);g.fillStyle='#8fe8ff';g.fillText(t,W/2,hz-20)}
 const k=Math.min(150/(LEN[h]+40),1),mm=q=>[W-80+q[0]*k,190-q[1]*k],dot=(q,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(...mm(q),r,0,7);g.fill()};
 g.fillStyle='#0006';g.fillRect(W-150,20,140,190);g.strokeStyle='#8fd878';g.lineWidth=10;g.beginPath();g.moveTo(...mm(H.t));g.lineTo(...mm(H.m));g.lineTo(...mm(H.c));g.stroke();
 if(H.w)dot(H.w,7,'#4aa8ff');dot(H.c,7,'#e8552d');if(M)M.P.forEach((o,k)=>{if(!o.done&&k!=M.turn)dot(o.ball,5,color(k))});dot(p,5,color(M?.turn));g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(...mm(p));g.lineTo(...mm([p[0]+S*60,p[1]+C*60]));g.stroke()}
@@ -172,17 +194,17 @@ function path(o){const c=CL[o.i],putt=o.i==5,s=surf(o.from);
 const lie=putt?1:s=='バンカー'?(o.i==4?.85:.55):s=='ラフ'?.85:1,d=c[1]*o.pow*lie,S=Math.sin(o.aim),C=Math.cos(o.aim),side=o.curve*d*(putt?.04:.16),w=putt?0:d/230*2.2,from=o.from;
 const at=(t,len)=>[from[0]+S*len*t+C*side*t*t+wind.x*w*t*t,from[1]+C*len*t-S*side*t*t+wind.y*w*t*t];
 const carry=putt?d:d*.9,roll=putt?0:d*.1*(o.i<2?1.2:.6),end=at(1,carry);
-let stop=1,cup=false;if(putt)for(let k=1;k<=400;k++){const t=k/400,e=1-(1-t)*(1-t);if(D(at(e,carry),H.c)<.35&&carry*(1-e)<7){stop=t;cup=true;break}}
-return{putt,end,stop,cup,T:putt?1500:2950,pos(t){let p,z=0,cam=null;
-if(putt){const e=1-(1-t)*(1-t);p=at(e,carry)}
-else if(t<.56){const u=t/.56;p=at(u,carry);z=4*c[2]*carry*u*(1-u);}
+const v0=Math.sqrt(2*FRIC*roll),R=putt?puttRoll(from,o.aim+o.curve*.04,d):sim(end,S*v0,C*v0),T=putt?R.T:1650+R.T,kf=1650/T,stop=1,cup=R.cup;
+return{putt,end:putt?R.pts[R.pts.length-1]:end,stop,cup,T,kf:putt?0:kf,pos(t){let p,z=0,cam=null;
+if(putt){p=R.pts[Math.round(Math.min(1,t)*(R.pts.length-1))]}
+else if(t<kf){const u=t/kf;p=at(u,carry);z=4*c[2]*carry*u*(1-u);}
 else{// 小さく弾みながら、だんだん遅くなって止まる
-const u=(t-.56)/.44,e=1-(1-u)**3;p=[end[0]+S*roll*e,end[1]+C*roll*e];// 弾みは進んだ距離で決める：1回目は大きく長く、2回目は小さく短く、あとは転がる
+const u=(t-kf)/(1-kf),e=1-(1-u)**2;p=R.pts[Math.round(Math.max(0,Math.min(1,u))*(R.pts.length-1))];// 弾みは進んだ距離で決める：1回目は大きく長く、2回目は小さく短く、あとは転がる
 const h=Math.min(.7,roll*.04);z=e<.5?h*Math.sin(e/.5*Math.PI):e<.75?h*.3*Math.sin((e-.5)/.25*Math.PI):0}
 // カメラは球の約12y後ろを追いかけ、高さも球に合わせる
 if(!putt){// 転がり中はカメラを半分だけ進め、球が先へ進むのが見えるようにする
-const dr=o.i==0,v=dr||t<.56?p:[(p[0]+end[0])/2,(p[1]+end[1])/2],dx=v[0]-from[0],dy=v[1]-from[1],w2=dr?Math.max(0,Math.min(1,(t-.56)/.44)):0,f=dx*S+dy*C-2+3*w2*w2*(3-2*w2);if(f>0){const l=(dx*C-dy*S)*Math.min(1,f/30);cam=[from[0]+S*f+C*l,from[1]+C*f-S*l]}}
-let lift=t<.56?z*.8:0;if(o.i==0&&t>=.56){const u=(t-.56)/.44,low=Math.min(4.5,cv.height*.25*9/(cv.width*.9));lift=(low-4.5)*u*u*(3-2*u)}
+const dr=o.i==0,v=dr||t<kf?p:[(p[0]+end[0])/2,(p[1]+end[1])/2],dx=v[0]-from[0],dy=v[1]-from[1],w2=dr?Math.max(0,Math.min(1,(t-kf)/(1-kf))):0,f=dx*S+dy*C-2+3*w2*w2*(3-2*w2);if(f>0){const l=(dx*C-dy*S)*Math.min(1,f/30);cam=[from[0]+S*f+C*l,from[1]+C*f-S*l]}}
+let lift=t<kf?z*.8:0;if(o.i==0&&t>=kf){const u=(t-kf)/(1-kf),low=Math.min(4.5,cv.height*.25*9/(cv.width*.9));lift=(low-4.5)*u*u*(3-2*u)}
 return{p,z,cam,lift}}}}
 // 打った結果
 function judge(o,P){let m=o.n+1,p=P.pos(P.stop).p,done=false,b=p,text;const r=surf(p);
@@ -195,21 +217,23 @@ function shot(pow,curve){if(busy||!mine())return;
 const o={t:'shot',i:+$('club').value,pow,curve,aim,from:[...ball],n,tb:swingTb,tm:timing};o.res=judge(o,path(o));
 if(M){pend=o.res;send(o)}play(o)}
 // 打球の再生（対戦中は、先にクラブを振り抜く）
-function play(o){busy=true;moving=!!M;if(M){controls();$('club').value=o.i;aim=o.aim;ball=[...o.from];n=o.n;info();if(!mine())say('相手が打った！')}
-const P=path(o),g0=gen,swing=o.tm?700:M?320:0,t0=performance.now();fly={cam:o.from,swing:!!swing};zoom=null;if(gz)stopGauge();$('fx').innerHTML='';
+function play(o){endRemote();busy=true;moving=!!M;if(M){controls();$('club').value=o.i;aim=o.aim;ball=[...o.from];n=o.n;info();if(!mine())say('相手が打った！')}
+const P=path(o),g0=gen,swing=o.tm?700:M?320:0,t0=performance.now();const g1=hgt(o.from),g2=hgt(P.pos(P.stop).p);fly={cam:o.from,swing:!!swing,gh:g1};zoom=null;if(gz)stopGauge();$('fx').innerHTML='';
+if(M&&!mine()){$('gauge').toggleAttribute('hidden',!o.tm&&!timing);if(o.tm)gauge(o.tb/160)}
 const last=P.pos(P.stop).p,holed=P.cup||(o.res.done&&D(last,H.c)<.35);let zt=0,end=0;
 (function step(now){if(g0!=gen)return;const el=Math.max(0,now-t0);
 if(el<swing){let u=el/swing;if(o.tm)u=Math.max(0,(u-.3)/.7);tb=o.tb*(1-u*u);draw(o.from);return requestAnimationFrame(step)}
-fly.swing=false;tb=0;const t=Math.min(P.stop,(el-swing)/P.T),q=P.pos(t);if(q.cam)fly.cam=q.cam;fly.lift=q.lift;
+fly.swing=false;tb=0;const t=Math.min(P.stop,(el-swing)/P.T),q=P.pos(t);if(q.cam)fly.cam=q.cam;fly.lift=q.lift;let air=0;{const gl=P.putt?g1:hgt(P.end),fl=t<P.kf,u=fl?t/P.kf:(t-P.kf)/((P.stop-P.kf)||1),a=fl?g1:gl,b=fl?gl:g2;fly.gh=a+(b-a)*Math.max(0,Math.min(1,u));if(fl)air=fly.gh-hgt(q.p)}
+const bz=Math.max(0,q.z+air);
 // カップから5y以内に来たら、0.5秒かけて寄る
 if(!zt&&D(q.p,H.c)<5&&q.z<3)zt=now;const k=zt?Math.min(1,(now-zt)/500):0;zoom=zt?{k:k*k*(3-2*k),p:q.p}:null;
-if(t<P.stop){draw(q.p,q.z);return requestAnimationFrame(step)}
+if(t<P.stop){draw(q.p,bz);return requestAnimationFrame(step)}
 if(holed){// ふちまで転がる → 落ちて沈む
 if(!end)end=now;const u=Math.min(1,(now-end)/900),r=Math.min(1,u/.35),v=Math.max(0,Math.min(1,(u-.35)/.45)),p=[last[0]+(H.c[0]-last[0])*r,last[1]+(H.c[1]-last[1])*r];
 if(zoom)zoom.p=p;draw(p,0,v*v);if(u<1)return requestAnimationFrame(step)}
 else{draw(q.p,q.z);if(k>0&&k<1)return requestAnimationFrame(step)}
 const done=()=>{if(g0!=gen)return;zoom=null;landed(o.res)};
-if(holed){effect(o.res.n);return setTimeout(done,2800)}if(M&&!zt)return done();setTimeout(done,900)})(t0)}
+if(holed){effect(o.res.n);return setTimeout(done,2800)}if(M&&!zt)return done();setTimeout(done,P.putt?120:900)})(t0)}
 function landed(res){$('fx').innerHTML='';if(M)return turnEnd(res);
 fly=null;ball=res.ball;n=res.n;
 if(res.done){sc[h]=n;title=`${h+1}番 ${res.text}`;$('card').hidden=false;return card()}
@@ -222,15 +246,15 @@ function commit(res){const q=M.P[M.turn];q.ball=[...res.ball];q.n=res.n;q.done=r
 function turnEnd(res){const g0=gen,who=mine()?'あなた':'相手';commit(res);score();say(`${who}：${res.text}`);
 setTimeout(()=>{if(g0!=gen)return;const k=nextPlayer();
 if(k==null){fly=null;moving=false;title=`${h+1}番 終了`;$('card').hidden=false;return card()}
-move3d(k,()=>turnStart(`${who}：${res.text}`))},1100)}
+move3d(k,()=>turnStart(`${who}：${res.text}`))},$('club').value==5?300:1100)}
 // カメラを次の球の場所まで飛ばす
 function move3d(k,then){const g0=gen,from=[...(fly?fly.cam:ball)],y0=aim,to=M.P[k].ball,y1=autoAim(to),dy=Math.atan2(Math.sin(y1-y0),Math.cos(y1-y0)),far=D(from,to);
 const T=Math.min(2400,1300+far*4),lift=Math.min(22,4+far*.12),t0=performance.now();fly=null;tb=0;M.turn=k;
-glide={cam:from,yaw:y0,lift:0};controls();score();say(k==M.me?'あなたのボールへ移動中…':'相手のボールへ移動中…');
+const g1=hgt(from),g2=hgt(to);glide={cam:from,yaw:y0,lift:0,gh:g1};controls();score();say(k==M.me?'あなたのボールへ移動中…':'相手のボールへ移動中…');
 (function step(now){if(g0!=gen)return;const t=Math.max(0,Math.min(1,(now-t0)/T)),e=t*t*(3-2*t);
-glide={cam:[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e],yaw:y0+dy*e,lift:Math.sin(Math.PI*e)*lift};
+glide={cam:[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e],yaw:y0+dy*e,lift:Math.sin(Math.PI*e)*lift,gh:g1+(g2-g1)*e};
 ball=[...to];n=M.P[k].n;aim=y1;draw();if(t<1)return requestAnimationFrame(step);glide=null;then()})(t0)}
-function turnStart(t){moving=false;fly=glide=null;tb=0;const q=M.P[M.turn];ball=[...q.ball];n=q.n;aim=autoAim(ball);$('club').value=autoClub(ball);busy=!mine();
+function turnStart(t){endRemote();$('gauge').toggleAttribute('hidden',!timing);moving=false;fly=glide=null;tb=0;const q=M.P[M.turn];ball=[...q.ball];n=q.n;aim=autoAim(ball);$('club').value=autoClub(ball);busy=!mine();
 controls();info();say((t?t+'　→　':'')+(mine()?'あなたの番です':'相手の番です'));draw();
 if(!mine()&&Q.length)play(Q.shift())}
 // 向き・クラブ・テイクバックを相手へ送る（間引いて送る）
@@ -242,8 +266,9 @@ function send(o){if(con?.open)con.send(o)}
 function receive(d){if(d.t=='ready'){peerReady=true;if(!meReady)$('net').textContent='相手は準備できています。「振って遊ぶ」か「スワイプで遊ぶ」を押してください';return begin()}
 if(d.t=='next'){peerNext=true;return advance()}
 if(!M)return;
+if(d.t=='gz'){if(mine()||moving||glide||d.h!=h||d.n!=n)return;if(d.on)startRemote(d);else{endRemote();tb=0;$('gauge').toggleAttribute('hidden',!timing);controls();draw()}return}
 if(d.t=='shot'){Q.push(d);if(!moving&&!mine()&&!glide)play(Q.shift());return}
-if(d.t=='pose'&&!mine()&&!moving&&!glide&&!Q.length&&d.h==h&&d.n==n){aim=d.aim;$('club').value=d.i;tb=d.tb;info();draw()}}
+if(d.t=='pose'&&!rg&&!mine()&&!moving&&!glide&&!Q.length&&d.h==h&&d.n==n){aim=d.aim;$('club').value=d.i;tb=d.tb;info();draw()}}
 function card(){const last=h==17,P=M?[M.P[M.me],M.P[1-M.me]]:[{sc}],n2=last?'もう一度18ホール':'次のホール';
 let res='';if(M&&last){const d=sum(P[0].sc)-sum(P[1].sc);res=`<h2>${d<0?'あなたの勝ち！':d>0?'相手の勝ち':'引き分け'}</h2>`}
 $('card').innerHTML=`<h2>${title}</h2>${res}<table><tr><td>ホール<td>Par<td>あなた${M?'<td>相手':''}</tr>${P[0].sc.map((v,i)=>`<tr><td>${i+1}<td>${PAR[i]}${P.map(q=>`<td>${q.sc[i]??'-'}`).join('')}</tr>`).join('')}</table><p>合計 ${P.map((q,i)=>(M?i?'相手 ':'あなた ':'')+`${sum(q.sc)}（${diff(q.sc)}）`).join('／')}</p><button id="nx">${n2}</button><button id="hm2">ホーム</button>`;
@@ -254,7 +279,7 @@ if(h==17){h=0;M.first=0;M.P.forEach(q=>q.sc=[])}else{const a=M.P[0].sc[h],b=M.P[
 function begin(){if(M||!meReady||!peerReady||!con?.open)return;meReady=peerReady=meNext=peerNext=false;gen++;fly=glide=null;sw=st=null;tb=0;h=0;sc=[];Q=[];playing=true;
 M={me:host?0:1,turn:0,first:0,P:[0,1].map(()=>({ball:[0,0],n:0,done:false,sc:[]}))};$('card').hidden=true;$('ov').style.display='none';$('net').textContent='';hole()}
 // 切断や終了のときは、自分のボールの続きから1人で遊ぶ
-function solo(){if(!M)return;if(pend&&mine())commit(pend);const q=M.P[M.me];M=null;gen++;fly=glide=null;moving=false;Q=[];tb=0;sc=q.sc.slice();ball=[...q.ball];n=q.n;score();
+function solo(){if(!M)return;endRemote();$('gauge').toggleAttribute('hidden',!timing);if(pend&&mine())commit(pend);const q=M.P[M.me];M=null;gen++;fly=glide=null;moving=false;Q=[];tb=0;sc=q.sc.slice();ball=[...q.ball];n=q.n;score();
 if(q.done){busy=true;controls();title=`${h+1}番 終了`;$('card').hidden=false;card()}else{$('card').hidden=true;setup('1人プレーで続けます')}}
 function home(){sw=st=null;if(!M||mine())tb=0;$('back').hidden=!playing;$('s1').hidden=$('s2').hidden=$('s3').hidden=!!M;$('quit').hidden=!room;$('ov').style.display='flex'}
 function leave(){const p=peer;peer=con=null;room=0;meReady=peerReady=false;p?.destroy();$('quit').hidden=true;$('s1').hidden=$('s2').hidden=$('s3').hidden=false}
@@ -280,7 +305,14 @@ if(now-drawn>40){drawn=now;draw()}}
 function hit(){const putt=$('club').value==5,pow=putt?Math.min(1.2,sw.pk/220*.7+sw.max/60*.3):Math.min(1.1,sw.pk/900*.7+sw.max/160*.3),cu=Math.max(-1,Math.min(1,((sw.a2||sw.a)[1])/60));swingTb=tb;sw=null;tb=0;navigator.vibrate?.(60);shot(Math.max(.05,pow),cu)}
 let st=null;const go=$('go');
 // タイミング版：ゲージは0→最大→0を往復。右端が0
-let timing=false,gz=null;
+let timing=false,gz=null,rg=null;
+const swingV=t=>{const u=Math.max(0,t)/1100%2;return u<1?u:2-u};
+function endRemote(){if(rg)cancelAnimationFrame(rg.id);rg=null}
+// 相手がゲージを動かし始めたら、こちらでも同じ速さで動かす
+function startRemote(d){endRemote();aim=d.aim;$('club').value=d.i;info();$('gauge').removeAttribute('hidden');rg={t:performance.now()};
+const run=now=>{if(!rg)return;const v=swingV(now-rg.t);tb=v*160;draw();gauge(v);rg.id=requestAnimationFrame(run)};rg.id=requestAnimationFrame(run)}
+// 傾斜の点を流すための再描画
+let idle=0;requestAnimationFrame(function flow(now){requestAnimationFrame(flow);if(now-idle<50||!H||!playing||fly||glide||gz||rg||$('ov').style.display!='none'||!$('card').hidden||!gridOn())return;idle=now;draw()});
 const L=()=>$('gp').getTotalLength(),maxPow=()=>$('club').value==5?1:1.1;
 function need(){const i=+$('club').value,s=surf(ball),lie=i==5?1:s=='バンカー'?(i==4?.85:.55):s=='ラフ'?.85:1,f=D(ball,H.c)/(CL[i][1]*lie*(i==5?1:i<2?1.02:.96))/maxPow();return f<=1?f:null}
 function gauge(v){const l=L(),q=$('gp').getPointAtLength(l*v),f=need(),fl=$('flag');const q2=$('gp').getPointAtLength(Math.min(l,l*v+2)),q1=$('gp').getPointAtLength(Math.max(0,l*v-2)),G=$('gauge'),i=+$('club').value;
@@ -289,9 +321,9 @@ $('rest').textContent=D(ball,H.c).toFixed(1)+'y';$('cn').textContent=['1W','5I',
 place();$('gf').style.strokeDasharray=`${l*v} ${l}`;
 fl.toggleAttribute('hidden',f==null);fl.style.display=f==null?'none':'';if(f!=null){const p=$('gp').getPointAtLength(l*f);fl.setAttribute('transform',`translate(${p.x},${p.y})`)}}
 function place(){const G=$('gauge'),r=cv.getBoundingClientRect();const w=G.getBoundingClientRect().width;G.style.left=r.left+(clubX||r.width/2)-w*340/360+'px';G.style.top=Math.min(r.bottom-G.getBoundingClientRect().height,clubY?r.top+clubY+8:r.bottom)+'px'}
-function stopGauge(){if(gz)cancelAnimationFrame(gz.id);gz=null;if(timing)controls()}
-function tap(){if(!gz){gz={t:performance.now(),v:0};controls();say('もう一度タップで打つ（旗で止めるとカップへ）');
-const run=now=>{if(!gz)return;const u=Math.max(0,now-gz.t)/1100%2;gz.v=u<1?u:2-u;gauge(gz.v);tb=gz.v*160;if($('ov').style.display=='none')draw();gz.id=requestAnimationFrame(run)};gz.id=requestAnimationFrame(run);return}
+function stopGauge(){if(gz&&M)send({t:'gz',on:false,h,n});if(gz)cancelAnimationFrame(gz.id);gz=null;if(timing)controls()}
+function tap(){if(!gz){gz={t:performance.now(),v:0};if(M)send({t:'gz',on:true,h,n,aim,i:+$('club').value});controls();say('もう一度タップで打つ（旗は平らな場合の距離。傾斜を読んで）');
+const run=now=>{if(!gz)return;gz.v=swingV(now-gz.t);gauge(gz.v);tb=gz.v*160;if($('ov').style.display=='none')draw();gz.id=requestAnimationFrame(run)};gz.id=requestAnimationFrame(run);return}
 let v=gz.v;const f=need(),just=f!=null&&Math.abs(v-f)<.03;if(just)v=f;cancelAnimationFrame(gz.id);gz=null;controls();gauge(v);swingTb=v*160;tb=0;navigator.vibrate?.(just?[40,40,80]:60);
 shot(Math.max(.05,v*maxPow()),0);if(just)pop('JUST!','#ffd21f','#e8552d')}
 function pop(t,a,b,extra=''){$('fx').innerHTML=`${extra}<div class="t" data-t="${t}" style="--a:${a};--b:${b};${t.length>7?'font-size:min(10vw,64px)':''}"><span>${t}</span></div>`;if(t=='JUST!')setTimeout(()=>{if($('fx').textContent=='JUST!')$('fx').innerHTML=''},1000)}
