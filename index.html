@@ -219,11 +219,11 @@ const o={t:'shot',i:+$('club').value,pow,curve,aim,from:[...ball],n,tb:swingTb,t
 if(M){pend=o.res;send(o)}play(o)}
 // 打球の再生（対戦中は、先にクラブを振り抜く）
 function play(o){endRemote();busy=true;moving=!!M;if(M){controls();$('club').value=o.i;aim=o.aim;ball=[...o.from];n=o.n;info();if(!mine())say(`${name(M.turn)}が打った！`)}
-const P=path(o),g0=gen,swing=o.tm?700:M?320:0,t0=performance.now();const g1=hgt(o.from),g2=hgt(P.pos(P.stop).p);fly={cam:o.from,swing:!!swing,gh:g1};zoom=null;if(gz)stopGauge();$('fx').innerHTML='';
+const P=path(o),g0=gen,swing=o.tm?(M&&!mine()?400:700):M?320:0,t0=performance.now();const g1=hgt(o.from),g2=hgt(P.pos(P.stop).p);fly={cam:o.from,swing:!!swing,gh:g1};zoom=null;if(gz)stopGauge();$('fx').innerHTML='';
 if(M&&!mine()){$('gauge').toggleAttribute('hidden',!o.tm&&!timing);if(o.tm)gauge(o.tb/160)}
 const last=P.pos(P.stop).p,holed=P.cup||(o.res.done&&D(last,H.c)<.35);let zt=0,end=0;
 (function step(now){if(g0!=gen)return;const el=Math.max(0,now-t0);
-if(el<swing){let u=el/swing;if(o.tm)u=Math.max(0,(u-.3)/.7);tb=o.tb*(1-u*u);draw(o.from);return requestAnimationFrame(step)}
+if(el<swing){let u=el/swing;if(o.tm&&mine())u=Math.max(0,(u-.3)/.7);tb=o.tb*(1-u*u);draw(o.from);return requestAnimationFrame(step)}
 fly.swing=false;tb=0;const t=Math.min(P.stop,(el-swing)/P.T),q=P.pos(t);if(q.cam)fly.cam=q.cam;fly.lift=q.lift;let air=0;{const gl=P.putt?g1:hgt(P.end),fl=t<P.kf,u=fl?t/P.kf:(t-P.kf)/((P.stop-P.kf)||1),a=fl?g1:gl,b=fl?gl:g2;fly.gh=a+(b-a)*Math.max(0,Math.min(1,u));if(fl)air=fly.gh-hgt(q.p)}
 const bz=Math.max(0,q.z+air);
 // カップから5y以内に来たら、0.5秒かけて寄る
@@ -316,7 +316,7 @@ else if(!c)return;else if(x.k=='o'){clearInterval(c.retry);if(!c.open){c.open=tr
 if(x.q>=c.rx)c.buf[x.q]=x.d;while(c.buf[c.rx]){const d=c.buf[c.rx];delete c.buf[c.rx++];c.h.data?.(d)}}else if(x.k=='x')c.end()}
 link(to){const p=this,c={open:false,h:{},lost:0,retry:0,tx:0,rx:1,un:new Map,buf:{},on(n,f){this.h[n]=f},
 send(d){if(d.t=='pose')return p.post(to,'d',d,0);const q=++this.tx;this.un.set(q,d);p.post(to,'d',d,1,q)},
-end(){if(p.cs[to]!==c)return;delete p.cs[to];clearInterval(c.again);clearInterval(c.retry);clearTimeout(c.lost);c.open=false;c.h.close?.()},close(){p.post(to,'x');c.end()}};c.again=setInterval(()=>{for(const[q,d]of c.un)p.post(to,'d',d,1,q)},1500);return this.cs[to]=c}
+end(){if(p.cs[to]!==c)return;delete p.cs[to];clearInterval(c.again);clearInterval(c.retry);clearTimeout(c.lost);c.open=false;c.h.close?.()},close(){p.post(to,'x');c.end()}};c.again=setInterval(()=>{for(const[q,d]of c.un)p.post(to,'d',d,1,q)},600);return this.cs[to]=c}
 connect(to){const c=this.link(to),ask=()=>this.post(to,'c');ask();c.retry=setInterval(ask,3000);return c}
 reconnect(){this.m.reconnect()}
 destroy(){this.destroyed=true;for(const to in this.cs){clearInterval(this.cs[to].again);clearInterval(this.cs[to].retry);clearTimeout(this.cs[to].lost);this.post(to,'x')}this.cs={};this.m.end()}}
