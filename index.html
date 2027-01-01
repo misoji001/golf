@@ -39,7 +39,7 @@ button,select{font:700 16px -apple-system,sans-serif;color:var(--ink);background
 <p><b>周りに人や物がないことを確かめ、ストラップを手首にかけてください。</b></p>
 <button id="s1">振って遊ぶ</button><button id="s2">スワイプで遊ぶ（振らない）</button><button id="s3">タイミングで遊ぶ（ゲージ）</button><button id="back" hidden>続きから</button>
 <p><b>通信対戦（2〜4人）</b></p><button id="mk">部屋を作る</button><div style="display:flex;gap:6px"><input id="code" inputmode="numeric" maxlength="4" placeholder="4桁の番号"><button id="jn">参加する</button></div><p id="net"></p><button id="quit" hidden>通信をやめる</button></div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
 const CL=[['ドライバー',230,.13],['5番アイアン',165,.17],['9番アイアン',125,.23],['PW',95,.27],['SW',60,.32],['パター',35,0]];
@@ -299,6 +299,25 @@ if(q.done){busy=true;controls();title=`${h+1}番 終了`;$('card').hidden=false;
 function home(){sw=st=null;if(!M||mine())tb=0;$('back').hidden=!playing;$('s1').hidden=$('s2').hidden=$('s3').hidden=!!M;$('quit').hidden=!room;$('ov').style.display='flex'}
 function leave(){const p=peer;peer=con=null;peers=[];room=0;meReady=peerReady=false;p?.destroy();$('quit').hidden=true;$('s1').hidden=$('s2').hidden=$('s3').hidden=false}
 let host=false,peers=[];
+// 端末同士を直接つながず、中継サーバー（MQTT）経由でやり取りする。4G/5Gでもつながる
+class Peer{constructor(id){this.id=id||'swgolf18-g'+Math.random().toString(36).slice(2,10);this.h={};this.cs={};this.seen=new Set;this.destroyed=this.disconnected=false;
+const T=this.T='swgolf18-relay-v1/';let ready=false;
+this.m=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:this.id+'-'+Math.random().toString(36).slice(2,6),clean:false,keepalive:30,reconnectPeriod:2000,will:{topic:T+'gone',payload:JSON.stringify({from:this.id}),qos:1}});
+this.m.on('connect',()=>{this.m.subscribe([T+this.id,T+'gone'],{qos:1},e=>{if(e)return this.emit('error',{type:'network'});if(!ready){ready=true;this.emit('open')}else for(const to in this.cs)this.post(to,'b')})});
+this.m.on('error',()=>{if(!ready)this.emit('error',{type:'network'})});
+this.m.on('message',(t,p)=>{let x;try{x=JSON.parse(p)}catch{return}this.got(t==T+'gone',x)})}
+on(n,f){this.h[n]=f}emit(n,a){this.h[n]?.(a)}
+post(to,k,d,qos=1){this.m.publish(this.T+to,JSON.stringify({from:this.id,k,d,n:Math.random()}),{qos})}
+got(gone,x){let c=this.cs[x.from];
+if(gone){if(c&&!c.lost)c.lost=setTimeout(()=>c.end(),30000);return} // 30秒以内に戻れば続行
+if(this.seen.has(x.n))return;this.seen.add(x.n);if(c){clearTimeout(c.lost);c.lost=0}
+if(x.k=='c'){if(!c){c=this.link(x.from);this.emit('connection',c)}this.post(x.from,'o');if(!c.open){c.open=true;setTimeout(()=>c.h.open?.(),50)}}
+else if(!c)return;else if(x.k=='o'){clearInterval(c.retry);if(!c.open){c.open=true;c.h.open?.()}}else if(x.k=='d')c.h.data?.(x.d);else if(x.k=='x')c.end()}
+link(to){const p=this,c={open:false,h:{},lost:0,retry:0,on(n,f){this.h[n]=f},send(d){p.post(to,'d',d,d.t=='pose'?0:1)},
+end(){if(p.cs[to]!==c)return;delete p.cs[to];clearInterval(c.retry);clearTimeout(c.lost);c.open=false;c.h.close?.()},close(){p.post(to,'x');c.end()}};return this.cs[to]=c}
+connect(to){const c=this.link(to),ask=()=>this.post(to,'c');ask();c.retry=setInterval(ask,3000);return c}
+reconnect(){this.m.reconnect()}
+destroy(){this.destroyed=true;for(const to in this.cs){clearInterval(this.cs[to].retry);clearTimeout(this.cs[to].lost);this.post(to,'x')}this.cs={};this.m.end()}}
 const lobby=()=>{if(!M)$('net').textContent=`部屋の番号は ${room} です。参加 ${peers.length+1}/4人（準備OK ${peers.filter(c=>c.ready).length}人）。全員が遊び方を選んだあと、部屋を作った人が選ぶと開始します`};
 // 参加者側：部屋を作った人とだけつながる
 function bind(c){con=c;const m=$('net');c.on('open',()=>{m.textContent='接続しました。遊び方を選んで、開始を待ってください';if(meReady)send({t:'ready'})});
@@ -309,12 +328,12 @@ function accept(c){if(M||peers.length>=3){c.on('open',()=>{c.send({t:'full'});se
 peers.push(c);c.on('open',lobby);
 c.on('data',d=>{if(!peers.includes(c))return;if(d.t=='ready'){c.ready=true;return lobby()}if(!M||c.k==null)return;for(const o of peers)if(o!==c&&o.open)o.send(d);receive(d)});
 c.on('close',()=>{if(!peers.includes(c))return;peers=peers.filter(o=>o!==c);if(M&&c.k!=null){send({t:'left',k:c.k});drop(c.k)}else lobby()})}
-function net(code,asHost){const m=$('net');if(!window.Peer)return m.textContent='通信の部品を読み込めませんでした';
+function net(code,asHost){const m=$('net');if(!window.mqtt)return m.textContent='通信の部品を読み込めませんでした';
 leave();solo();playing=false;host=asHost;$('back').hidden=true;$('card').hidden=true;gen++;room=code;$('quit').hidden=false;m.textContent='①通信サーバーに接続中…';const id='swgolf18-'+code;
 peer=host?new Peer(id):new Peer();
 let opened=false;peer.on('open',()=>{opened=true;if(host)lobby();else{m.textContent='②部屋を作った人に接続中…';bind(peer.connect(id,{reliable:true}))}});
 // 20秒たっても進まないときは、どこで止まったかを表示する
-const mine_=peer;setTimeout(()=>{if(peer!==mine_||M)return;if(!opened)m.textContent='①通信サーバーにつながりません。Claudeアプリの中ではなくSafariで開いているか確認してください';else if(!host&&!con?.open)m.textContent='②部屋を作った人につながりません。相手がゲーム画面を開いたままか確認し、同じWi-Fiでも試してください'},20000);
+const mine_=peer;setTimeout(()=>{if(peer!==mine_||M)return;if(!opened)m.textContent='①通信サーバーにつながりません。Claudeアプリの中ではなくSafariで開いているか確認してください';else if(!host&&!con?.open)m.textContent='②部屋を作った人から返事がありません。番号と、相手が新しい版のゲーム画面を開いたままかを確認してください'},20000);
 peer.on('connection',accept);
 peer.on('disconnected',()=>{const p=peer;setTimeout(()=>{if(p&&p===peer&&!p.destroyed&&p.disconnected)p.reconnect()},1000)});
 peer.on('error',e=>{const why={'peer-unavailable':'その番号の部屋が見つかりません。番号と、部屋を作った人がゲームを開いたままかを確認してください','unavailable-id':'この番号は使用中です。もう一度部屋を作ってください',network:'通信サーバーにつながりません',webrtc:'端末同士を直接つなげません。同じWi-Fiで試してください'}[e?.type]||'接続できません';m.textContent=`${why}（${e?.type||'不明'}）。Claudeの画面内では通信対戦は使えません`})}
