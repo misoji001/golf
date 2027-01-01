@@ -314,7 +314,10 @@ leave();solo();playing=false;host=asHost;$('back').hidden=true;$('card').hidden=
 peer=host?new Peer(id):new Peer();
 peer.on('open',()=>{if(host)lobby();else bind(peer.connect(id,{reliable:true}))});
 peer.on('connection',accept);
-peer.on('error',()=>m.textContent='接続できません。番号を確認してください（Claudeの画面内では通信対戦は使えません）')}
+peer.on('disconnected',()=>{const p=peer;setTimeout(()=>{if(p&&p===peer&&!p.destroyed&&p.disconnected)p.reconnect()},1000)});
+peer.on('error',e=>{const why={'peer-unavailable':'その番号の部屋が見つかりません。番号と、部屋を作った人がゲームを開いたままかを確認してください','unavailable-id':'この番号は使用中です。もう一度部屋を作ってください',network:'通信サーバーにつながりません',webrtc:'端末同士を直接つなげません。同じWi-Fiで試してください'}[e?.type]||'接続できません';m.textContent=`${why}（${e?.type||'不明'}）。Claudeの画面内では通信対戦は使えません`})}
+// 別のアプリから戻ったときに、部屋をつなぎ直す
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&peer&&!peer.destroyed&&peer.disconnected)peer.reconnect()});
 let sw=null;
 function motion(e){const r=e.rotationRate;if(!r||r.alpha==null)return;got++;if(!sw)return;
 const now=performance.now(),dt=Math.min(.05,(now-sw.t)/1000);sw.t=now;const v=[r.alpha,r.beta,r.gamma],sp=Math.hypot(...v),putt=$('club').value==5;
