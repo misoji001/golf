@@ -277,7 +277,7 @@ if(d.t=='left')return drop(d.k);
 if(!M)return;
 if(d.t=='gz'){if(mine()||moving||glide||d.h!=h||d.n!=n)return;if(d.on)startRemote(d);else{endRemote();tb=0;$('gauge').toggleAttribute('hidden',!timing);controls();draw()}return}
 if(d.t=='shot'){Q.push(d);if(!moving&&!mine()&&!glide)play(Q.shift());return}
-if(d.t=='pose'&&!rg&&!mine()&&!moving&&!glide&&!Q.length&&d.h==h&&d.n==n){aim=d.aim;$('club').value=d.i;tb=d.tb;info();draw()}}
+if(d.t=='pose'&&!mine()&&!moving&&!glide&&!Q.length&&d.h==h&&d.n==n){if(rg&&!d.tb)return;aim=d.aim;$('club').value=d.i;tb=d.tb;info();draw();if(rg)gauge(Math.min(1,d.tb/160))}}
 function card(){const last=h==17,P=M?M.P:[{sc}],n2=last?'もう一度18ホール':'次のホール';
 let res='';if(M&&last){const live=M.P.map((q,k)=>k).filter(k=>!M.P[k].gone),best=Math.min(...live.map(k=>sum(M.P[k].sc))),w=live.filter(k=>sum(M.P[k].sc)==best);res=`<h2>${w.length>1?'引き分け（'+w.map(name).join('・')+'）':name(w[0])+'の勝ち！'}</h2>`}
 $('card').innerHTML=`<h2>${title}</h2>${res}<table><tr><td>ホール<td>Par${M?P.map((_,k)=>`<td>${name(k)}`).join(''):'<td>あなた'}</tr>${P[0].sc.map((v,i)=>`<tr><td>${i+1}<td>${PAR[i]}${P.map(q=>`<td>${q.sc[i]??'-'}`).join('')}</tr>`).join('')}</table><p>合計 ${P.map((q,i)=>(M?name(i)+' ':'')+`${sum(q.sc)}（${diff(q.sc)}）`).join('／')}</p><button id="nx">${n2}</button><button id="hm2">ホーム</button>`;
@@ -356,9 +356,8 @@ let st=null;const go=$('go');
 let timing=false,gz=null,rg=null;
 const swingV=t=>{const u=Math.max(0,t)/1100%2;return u<1?u:2-u};
 function endRemote(){if(rg)cancelAnimationFrame(rg.id);rg=null}
-// 相手がゲージを動かし始めたら、こちらでも同じ速さで動かす
-function startRemote(d){endRemote();aim=d.aim;$('club').value=d.i;info();$('gauge').removeAttribute('hidden');rg={t:performance.now()};
-const run=now=>{if(!rg)return;const v=swingV(now-rg.t);tb=v*160;draw();gauge(v);rg.id=requestAnimationFrame(run)};rg.id=requestAnimationFrame(run)}
+// 相手のゲージは自分で動かさず、届いた位置だけを表示する（止めた位置より先へ進まない）
+function startRemote(d){endRemote();aim=d.aim;$('club').value=d.i;info();tb=0;$('gauge').removeAttribute('hidden');rg={};gauge(0);draw()}
 // 傾斜の点を流すための再描画
 let idle=0;requestAnimationFrame(function flow(now){requestAnimationFrame(flow);if(now-idle<50||!H||!playing||fly||glide||gz||rg||$('ov').style.display!='none'||!$('card').hidden||!gridOn())return;idle=now;draw()});
 const L=()=>$('gp').getTotalLength(),maxPow=()=>$('club').value==5?1:1.1;
